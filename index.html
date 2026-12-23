@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <meta name="description" content="MEDtrack - Kişisel ilaç takip ve sağlık raporu sistemi">
@@ -1009,6 +1010,102 @@ function getApiKey() {
   return localStorage.getItem('medtrack_gemini_key') || '';
 }
 
+// ============ GÜVENLİ METİN ============
+// Kullanıcıdan ya da yapay zekâdan gelen yazı HTML içine yalnızca esc() ile girer
+function esc(x) {
+  return String(x === null || x === undefined ? '' : x).replace(/[&<>"']/g, function(c){ return '&#' + c.charCodeAt(0) + ';'; });
+}
+
+// Yapay zekâ yanıtını sıfırdan kurar: yalnızca izin verilen etiketler ve biçimler geçer, kod çalışamaz
+var AI_ETIKET = ['B','STRONG','I','EM','U','BR','HR','P','DIV','SPAN','SMALL','UL','OL','LI','H1','H2','H3','H4','H5','H6','TABLE','THEAD','TBODY','TR','TH','TD'];
+var AI_ATILAN = ['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','TEMPLATE','NOSCRIPT','SVG','MATH','TEXTAREA','SELECT','TITLE','HEAD'];
+var AI_BICIM  = ['color','background-color','font-weight','font-style','font-size','line-height','text-align','text-decoration-line',
+  'border-top-width','border-right-width','border-bottom-width','border-left-width','border-top-style','border-right-style','border-bottom-style','border-left-style','border-top-color','border-right-color','border-bottom-color','border-left-color',
+  'border-top-left-radius','border-top-right-radius','border-bottom-left-radius','border-bottom-right-radius',
+  'padding-top','padding-right','padding-bottom','padding-left','margin-top','margin-bottom'];
+function temizle(html) {
+  var cikti = document.createDocumentFragment();
+  (function gez(kaynak, hedef) {
+    kaynak.childNodes.forEach(function(n) {
+      if (n.nodeType === 3) { hedef.appendChild(document.createTextNode(n.nodeValue)); return; }
+      if (n.nodeType !== 1) return;
+      var ad = n.nodeName.toUpperCase();
+      if (AI_ATILAN.indexOf(ad) >= 0) return;
+      if (AI_ETIKET.indexOf(ad) < 0) { gez(n, hedef); return; }
+      var y = document.createElement(ad);
+      AI_BICIM.forEach(function(b) {
+        var v = n.style ? n.style.getPropertyValue(b) : '';
+        if (v && !/url|expression|var\(|^-/i.test(v)) y.style.setProperty(b, v);
+      });
+      gez(n, y);
+      hedef.appendChild(y);
+    });
+  })(new DOMParser().parseFromString(String(html), 'text/html').body, cikti);
+  return cikti;
+}
+
+function aiYanitGoster(yer, baslik, html) {
+  yer.textContent = '';
+  var b = document.createElement('div'); b.className = 'ai-label'; b.textContent = baslik;
+  var k = document.createElement('div'); k.className = 'ai-box'; k.appendChild(temizle(html));
+  yer.appendChild(b); yer.appendChild(k);
+}
+
+// ============ GOOGLE'A GÖNDERME ONAYI ============
+// tur: 'genel' (profil, ilaç, tahlil değerleri) ya da 'pdf' (dosyanın tamamı). Onay olmadan hiçbir şey gönderilmez.
+function onayVar(tur) { return localStorage.getItem('medtrack_onay_' + tur) === '1'; }
+
+function onayIste(tur) {
+  if (onayVar(tur)) return Promise.resolve(true);
+  return new Promise(function(bitir) {
+    var onceki = document.activeElement;
+    var o = document.createElement('div');
+    o.id = 'onay-modal';
+    o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'onay-baslik');
+    o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10001;display:flex;align-items:center;justify-content:center;padding:20px';
+    o.innerHTML =
+      '<div style="background:#fff;color:#1a2e1a;border-radius:12px;padding:26px;max-width:460px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 8px 32px rgba(0,0,0,.3);font-size:14px;line-height:1.55">' +
+        '<div id="onay-baslik" style="font-size:18px;font-weight:700;margin-bottom:10px">' + (tur === 'pdf' ? 'Bu PDF Google’a gönderilecek' : 'Sağlık bilgileriniz Google’a gönderilecek') + '</div>' +
+        (tur === 'pdf'
+          ? '<p style="margin-bottom:10px">Değerlerin okunması için PDF dosyasının <strong>tamamı</strong> Google Gemini’ye gider. İçinde adınız, TC kimlik numaranız ya da doktor bilginiz varsa onlar da gider.</p><p style="margin-bottom:10px">İstemezseniz değerleri elle girebilirsiniz.</p>'
+          : '<p style="margin-bottom:10px">AI özellikleri Google Gemini ile çalışır. Kullandığınızda yaş, boy, kilo, hastalıklar, alerjiler, ilaçlar ve tahlil değerleriniz Google’a gider. Adınız gönderilmez.</p><p style="margin-bottom:10px">Onay verdikten sonra, bir ilacı “Aldım” diye işaretlediğinizde de yan etki takvimi için bu bilgiler kendiliğinden gönderilir.</p>') +
+        '<p style="margin-bottom:10px">Google, ücretsiz anahtarla gönderilen verileri ürünlerini geliştirmek için kullanabilir ve insanlara inceletebilir; kişisel ve hassas bilgi gönderilmemesini ister. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener" style="color:#1a5fa8;text-decoration:underline">Google’ın koşulları</a></p>' +
+        '<p style="margin-bottom:16px">Onayınızı üst menünün sağındaki AI düğmesinden geri alabilirsiniz.</p>' +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
+          '<button type="button" id="onay-hayir" style="flex:1;padding:11px;background:#e8f5ee;color:#1a2e1a;border:1px solid #b2ddc4;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer">Gönderme</button>' +
+          '<button type="button" id="onay-evet" style="flex:1;padding:11px;background:#2d7a4f;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer">Kabul ediyorum</button>' +
+        '</div>' +
+      '</div>';
+    function kapat(sonuc) {
+      document.removeEventListener('keydown', tus, true);
+      o.remove();
+      if (sonuc) localStorage.setItem('medtrack_onay_' + tur, '1');
+      if (onceki && onceki.focus) onceki.focus();
+      bitir(sonuc);
+    }
+    function tus(e) {
+      if (e.key === 'Escape') { e.preventDefault(); kapat(false); return; }
+      if (e.key !== 'Tab') return;
+      var l = o.querySelectorAll('a,button'), ilk = l[0], son = l[l.length - 1];
+      if (e.shiftKey && document.activeElement === ilk) { e.preventDefault(); son.focus(); }
+      else if (!e.shiftKey && document.activeElement === son) { e.preventDefault(); ilk.focus(); }
+    }
+    document.addEventListener('keydown', tus, true);
+    document.body.appendChild(o);
+    document.getElementById('onay-hayir').onclick = function(){ kapat(false); };
+    document.getElementById('onay-evet').onclick  = function(){ kapat(true); };
+    document.getElementById('onay-hayir').focus();
+  });
+}
+
+// Anahtarı ve verilen onayları bu tarayıcıdan siler
+function aiBaglantisiniKes() {
+  ['medtrack_gemini_key','medtrack_onay_genel','medtrack_onay_pdf'].forEach(function(k){ localStorage.removeItem(k); });
+  var m = document.getElementById('apikey-modal'); if (m) m.remove();
+  updateApiKeyIndicator();
+  showNotif('ok', 'AI bağlantısı kesildi', 'Anahtar ve onaylar bu tarayıcıdan silindi. Google’a artık bilgi gönderilmez.', 5000);
+}
+
 // Gemini'ye istek at — ham metin döndürür
 async function geminiCall(prompt, jsonMode) {
   var key = getApiKey();
@@ -1016,6 +1113,7 @@ async function geminiCall(prompt, jsonMode) {
     showApiKeyModal();
     throw new Error('API anahtarı girilmedi.');
   }
+  if (!onayVar('genel')) throw new Error('Onay vermediğiniz için Google’a bilgi gönderilmedi.');
   var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent?key=' + key;
   var genConfig = { maxOutputTokens: 1200 };
  
@@ -1072,16 +1170,17 @@ function showApiKeyModal() {
   overlay.id = 'apikey-modal';
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px';
   overlay.innerHTML =
-    '<div style="background:#fff;border-radius:12px;padding:28px;max-width:440px;width:100%;box-shadow:0 8px 32px rgba(0,0,0,.18)">' +
+    '<div style="background:#fff;color:#1a2e1a;border-radius:12px;padding:28px;max-width:440px;width:100%;box-shadow:0 8px 32px rgba(0,0,0,.18)">' +
       '<div style="font-size:18px;font-weight:700;margin-bottom:6px">Gemini API Anahtarı</div>' +
-      '<p style="font-size:14px;color:var(--muted);margin-bottom:16px">AI özellikleri için ücretsiz Gemini API anahtarı gerekli.<br>' +
+      '<p style="font-size:14px;color:#3f5247;margin-bottom:16px">AI özellikleri için ücretsiz Gemini API anahtarı gerekli.<br>' +
         '<a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--blue)">aistudio.google.com/apikey</a> adresinden saniyeler içinde alabilirsiniz.</p>' +
       '<input type="text" id="apikey-input" placeholder="AIza..." style="width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;margin-bottom:14px;outline:none">' +
       '<div style="display:flex;gap:10px">' +
         '<button onclick="saveApiKey()" style="flex:1;padding:10px;background:var(--green);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer">Kaydet</button>' +
         '<button onclick="document.getElementById(\'apikey-modal\').remove()" style="padding:10px 16px;background:var(--gray-l);color:var(--muted);border:none;border-radius:8px;font-size:14px;cursor:pointer">İptal</button>' +
       '</div>' +
-      '<p style="font-size:12px;color:var(--muted);margin-top:12px">🔒 Anahtar yalnızca tarayıcınızda saklanır, hiçbir sunucuya gönderilmez.</p>' +
+      '<p style="font-size:12px;color:#3f5247;margin-top:12px">🔒 Anahtar bu tarayıcıda saklanır. AI özelliklerini kullandığınızda sağlık bilgilerinizle birlikte yalnızca Google’a gönderilir. Ortak bilgisayarda kullanmayın.</p>' +
+      (getApiKey() ? '<button type="button" onclick="aiBaglantisiniKes()" style="margin-top:10px;padding:0;background:none;border:none;color:#c0392b;font-size:13px;font-weight:600;text-decoration:underline;cursor:pointer">Anahtarı sil ve onayımı geri al</button>' : '') +
     '</div>';
   document.body.appendChild(overlay);
   setTimeout(function(){ var el=document.getElementById('apikey-input'); if(el) el.focus(); }, 50);
@@ -1093,7 +1192,9 @@ function saveApiKey() {
   localStorage.setItem('medtrack_gemini_key', val);
   document.getElementById('apikey-modal').remove();
   updateApiKeyIndicator();
-  showNotif('ok', 'API anahtarı kaydedildi', 'Artık AI özelliklerini kullanabilirsiniz.', 4000);
+  onayIste('genel').then(function(tamam) {
+    showNotif(tamam ? 'ok' : 'info', 'API anahtarı kaydedildi', tamam ? 'Artık AI özelliklerini kullanabilirsiniz.' : 'Onay vermediniz, Google’a bilgi gönderilmeyecek. AI özelliğini kullanmak istediğinizde yeniden sorulur.', 6000);
+  });
 }
 
 function updateApiKeyIndicator() {
@@ -1254,7 +1355,7 @@ function showNotif(type, title, body, duration) {
 
   var txt   = document.createElement('div');
   txt.className = 'notif-text';
-  txt.innerHTML = body;
+  txt.textContent = body;
 
   bd.appendChild(ttl);
   bd.appendChild(txt);
@@ -1366,19 +1467,19 @@ function renderWeekTable(containerId, weekOffset) {
 
         if (taken) {
           cellBg = 'rgba(45,122,79,0.3)'; cellBorder = '1px solid rgba(45,122,79,0.4)';
-          cellContent = '<div style="font-size:11px;font-weight:700;color:#7de8aa">✓ ' + m.name + '</div>';
+          cellContent = '<div style="font-size:11px;font-weight:700;color:#7de8aa">✓ ' + esc(m.name) + '</div>';
         } else if (isToday) {
           cellBg = 'rgba(192,57,43,0.25)'; cellBorder = '1px solid rgba(192,57,43,0.4)';
-          cellContent = '<div style="font-size:11px;font-weight:700;color:#f87171">' + m.name + '</div>' +
+          cellContent = '<div style="font-size:11px;font-weight:700;color:#f87171">' + esc(m.name) + '</div>' +
             '<div style="font-size:10px;color:#fca5a5;margin-top:1px">ALINMASI GEREK</div>' +
             '<button onclick="markTaken(' + m.id + ',' + doseIdx + ')" style="margin-top:4px;padding:2px 8px;background:var(--green);color:#fff;border:none;border-radius:4px;font-size:10px;cursor:pointer;font-weight:600">Aldım</button>';
         } else if (isPast) {
           cellBg = 'rgba(192,57,43,0.15)';
-          cellContent = '<div style="font-size:11px;color:#fca5a5">' + m.name + '</div>' +
+          cellContent = '<div style="font-size:11px;color:#fca5a5">' + esc(m.name) + '</div>' +
             '<div style="font-size:10px;color:#f87171">Alınmadı</div>';
         } else {
           cellBg = 'rgba(26,95,168,0.18)'; cellBorder = '1px solid rgba(26,95,168,0.25)';
-          cellContent = '<div style="font-size:11px;color:#93c5fd">' + m.name + '</div>' +
+          cellContent = '<div style="font-size:11px;color:#93c5fd">' + esc(m.name) + '</div>' +
             '<div style="font-size:10px;color:#7ab3e8;margin-top:1px">BEKLENİYOR</div>';
         }
       }
@@ -1485,7 +1586,7 @@ async function fetchSideEffectSchedule(med) {
   var key  = getApiKey();
 
 
-  if (!key) return defaultSchedule(med);
+  if (!key || !onayVar('genel')) return defaultSchedule(med);
 
   var prompt = 'Bir farmakolog olarak aşağıdaki hasta ve ilaç bilgisine göre yan etki izleme takvimi oluştur.\n\n' +
     'İlaç: ' + med.name + ' ' + med.dose + ' (' + (med.type||'bilinmiyor') + ')\n' +
@@ -1558,9 +1659,9 @@ function startWatcher(med, schedule) {
 
   var checks = schedule.checks.map(function(c) {
     return {
-      minutesAfter: c.minutesAfter,
-      severity:     c.severity,
-      message:      c.message,
+      minutesAfter: Math.max(1, Math.min(10080, Math.round(Number(c.minutesAfter)) || 60)),
+      severity:     ['info','warn','danger'].indexOf(c.severity) >= 0 ? c.severity : 'info',
+      message:      String(c.message || ''),
       shown:        false
     };
   });
@@ -1569,7 +1670,7 @@ function startWatcher(med, schedule) {
     medId:     med.id,
     medName:   med.name,
     medDose:   med.dose,
-    summary:   schedule.summary || '',
+    summary:   String(schedule.summary || ''),
     startedAt: now,
     checks:    checks
   });
@@ -1622,7 +1723,7 @@ function renderWatchers() {
     // Sıradaki gösterilmemiş check
     var nextCheck = (w.checks || []).find(function(c){ return !c.shown; });
     var nextLabel = nextCheck
-      ? nextCheck.minutesAfter + '. dakika kontrolü (' + Math.max(0, Math.ceil((nextCheck.minutesAfter * 60000 - elapsed) / 60000)) + ' dk sonra)'
+      ? esc(nextCheck.minutesAfter) + '. dakika kontrolü (' + Math.max(0, Math.ceil((nextCheck.minutesAfter * 60000 - elapsed) / 60000)) + ' dk sonra)'
       : 'Tüm kontroller tamamlandı';
 
     // Tamamlanan check sayısı
@@ -1637,19 +1738,19 @@ function renderWatchers() {
     html += '<div style="display:flex;align-items:flex-start;gap:12px;padding:14px;background:' + bg + ';border-radius:8px;margin-bottom:10px">' +
       '<div style="font-size:22px;line-height:1">⏱️</div>' +
       '<div style="flex:1;min-width:0">' +
-        '<div style="font-weight:800;font-size:14px;margin-bottom:2px;color:#1a1a00">' + w.medName + ' ' + (w.medDose||'') + ' izleniyor</div>' +
+        '<div style="font-weight:800;font-size:14px;margin-bottom:2px;color:#1a1a00">' + esc(w.medName) + ' ' + esc(w.medDose) + ' izleniyor</div>' +
         '<div style="font-size:13px;font-weight:600;color:#3a3a00;margin-bottom:4px">' +
           'Alındı: ' + elapsedH + ' sa ' + elapsedM + ' dk önce &nbsp;·&nbsp; ' +
           doneCount + '/' + totalCount + ' kontrol tamamlandı' +
         '</div>' +
-        (w.summary ? '<div style="font-size:13px;font-weight:600;color:#3a3a00;margin-bottom:4px;font-style:italic">' + w.summary + '</div>' : '') +
+        (w.summary ? '<div style="font-size:13px;font-weight:600;color:#3a3a00;margin-bottom:4px;font-style:italic">' + esc(w.summary) + '</div>' : '') +
         '<div style="font-size:13px;font-weight:800;color:#1a1a00">Sıradaki: ' + nextLabel + '</div>' +
         // Kontrol listesi
         '<div style="margin-top:8px;display:flex;flex-direction:column;gap:4px">' +
         (w.checks || []).map(function(c) {
           var icon = c.shown ? '✓' : '○';
           var col  = c.shown ? '#7aaa88' : (c.severity === 'danger' ? '#c0392b' : c.severity === 'warn' ? '#7a4a00' : '#1a5fa8');
-          return '<div style="font-size:12px;color:' + col + '">' + icon + ' ' + c.minutesAfter + ' dk — ' + c.message + '</div>';
+          return '<div style="font-size:12px;color:' + col + '">' + icon + ' ' + esc(c.minutesAfter) + ' dk — ' + esc(c.message) + '</div>';
         }).join('') +
         '</div>' +
       '</div>' +
@@ -1778,12 +1879,12 @@ function renderSymptomNotes() {
     html +=
       '<div style="padding:14px 0;border-bottom:1px solid rgba(180,220,195,0.15)' + (i===notes.length-1?';border-bottom:none':'') + '">' +
         '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">' +
-          '<span style="background:rgba(192,57,43,0.25);color:#f87171;font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px">⚠️ ' + n.med + '</span>' +
+          '<span style="background:rgba(192,57,43,0.25);color:#f87171;font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px">⚠️ ' + esc(n.med) + '</span>' +
           '<span style="font-size:12px;color:#9ecfb4">' + dateStr + ' · ' + timeStr + '</span>' +
-          '<span style="font-size:12px;color:#7ab3e8">' + n.minute + '. dakika sonra</span>' +
+          '<span style="font-size:12px;color:#7ab3e8">' + esc(n.minute) + '. dakika sonra</span>' +
           '<button onclick="deleteSymptomNote(' + (notes.length-1-i) + ')" style="margin-left:auto;background:none;border:none;color:#f87171;cursor:pointer;font-size:14px;padding:2px 6px" title="Sil">✕</button>' +
         '</div>' +
-        '<div style="font-size:14px;font-weight:600;color:#e8f5ee;line-height:1.6;background:rgba(255,255,255,0.05);border-radius:8px;padding:10px 12px">' + n.note + '</div>' +
+        '<div style="font-size:14px;font-weight:600;color:#e8f5ee;line-height:1.6;background:rgba(255,255,255,0.05);border-radius:8px;padding:10px 12px">' + esc(n.note) + '</div>' +
       '</div>';
   });
   el.innerHTML = html;
@@ -2073,12 +2174,12 @@ function renderMedLists() {
           '<div style="width:4px;min-height:60px;border-radius:4px;background:' + col + ';flex-shrink:0"></div>' +
           '<div style="flex:1;min-width:0">' +
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">' +
-              '<span style="font-size:17px;font-weight:700">' + m.name + '</span>' +
+              '<span style="font-size:17px;font-weight:700">' + esc(m.name) + '</span>' +
               badge + foreverBadge +
             '</div>' +
-            '<div style="font-size:15px;font-weight:600;color:var(--muted);margin-bottom:3px">💊 ' + m.dose + '</div>' +
+            '<div style="font-size:15px;font-weight:600;color:var(--muted);margin-bottom:3px">💊 ' + esc(m.dose) + '</div>' +
             '<div style="font-size:15px;font-weight:600;color:var(--muted);margin-bottom:3px">🔁 ' + freqLabel(m.freq) + '</div>' +
-            (m.notes ? '<div style="font-size:15px;font-weight:600;color:var(--muted);margin-bottom:3px">📝 ' + m.notes + '</div>' : '') +
+            (m.notes ? '<div style="font-size:15px;font-weight:600;color:var(--muted);margin-bottom:3px">📝 ' + esc(m.notes) + '</div>' : '') +
             '<div style="font-size:13px;color:var(--muted);margin-bottom:8px">' + (m.takenCount||0) + ' kez kullanıldı</div>' +
             '<div style="margin-bottom:8px">' + doseRows + '</div>' +
             buildDayStrip(m) +
@@ -2101,7 +2202,7 @@ function renderMedLists() {
         '<div style="display:flex;align-items:center;gap:10px">' +
           '<div style="width:4px;height:40px;border-radius:4px;background:var(--muted);flex-shrink:0"></div>' +
           '<div style="flex:1">' +
-            '<div style="font-weight:600">' + m.name + ' <small style="color:var(--muted);font-weight:700">' + m.dose + '</small></div>' +
+            '<div style="font-weight:600">' + esc(m.name) + ' <small style="color:var(--muted);font-weight:700">' + esc(m.dose) + '</small></div>' +
             '<div style="font-size:13px;color:var(--muted)">Toplam: ' + (m.takenCount||0) + ' kez · Bitiş: ' + fmtDate(m.endedAt) + '</div>' +
           '</div>' +
           '<span class="badge badge-gray">Tamamlandı</span>' +
@@ -2160,8 +2261,8 @@ function renderRiskTable() {
     var risk = calcRisk(m, prof);
     var tarih = m.startDate ? fmtDateShort(m.startDate) + ' başladı' + (m.endDate && !m.forever ? ' — ' + fmtDateShort(m.endDate) + ' bitiş' : '') : '—';
     html += '<tr>' +
-      '<td><strong>' + m.name + '</strong><br><small style="color:var(--muted)">' + m.type + ' · ' + tarih + '</small></td>' +
-      '<td>' + (m.takenCount || 0) + ' kez<br><small style="color:var(--muted)">' + m.dose + '</small></td>' +
+      '<td><strong>' + esc(m.name) + '</strong><br><small style="color:var(--muted)">' + esc(m.type) + ' · ' + tarih + '</small></td>' +
+      '<td>' + (m.takenCount || 0) + ' kez<br><small style="color:var(--muted)">' + esc(m.dose) + '</small></td>' +
       '<td><span class="badge badge-' + risk.level + '">' + risk.label + '</span></td>' +
       '<td style="font-size:13px;color:var(--muted)">' + risk.msg + '</td>' +
     '</tr>';
@@ -2277,6 +2378,7 @@ function showRiskLoading(show) {
 }
 
 async function runRiskAI() {
+  if (getApiKey() && db.meds.length && !(await onayIste('genel'))) return;
   var btn = document.getElementById('risk-ai-btn');
   var lbl = document.getElementById('risk-ai-lbl');
   var res = document.getElementById('risk-ai-result');
@@ -2348,11 +2450,11 @@ async function runRiskAI() {
     if (circ) { circ.style.transition='stroke-dashoffset 0.4s ease'; circ.setAttribute('stroke-dashoffset','0'); }
     setTimeout(function(){
       showRiskLoading(false);
-      res.innerHTML = '<div class="ai-label">AI Değerlendirmesi</div><div class="ai-box">' + text + '</div>';
+      aiYanitGoster(res, 'AI Değerlendirmesi', text);
     }, 400);
   } catch(e) {
     showRiskLoading(false);
-    res.innerHTML = '<div class="ai-box" style="background:rgba(192,57,43,0.15);border-color:#f5c6c2">' + (e.message || 'Bağlantı hatası. API anahtarınızı kontrol edin.') + '</div>';
+    res.innerHTML = '<div class="ai-box" style="background:rgba(192,57,43,0.15);border-color:#f5c6c2">' + esc(e.message || 'Bağlantı hatası. API anahtarınızı kontrol edin.') + '</div>';
   }
 
   btn.disabled = false;
@@ -2567,6 +2669,7 @@ function showPDFLoading(show) {
 
 async function autoFillFromPDF(file) {
   if (!getApiKey()) { showNotif('warn','API Anahtarı Yok','PDF okumak için Gemini API anahtarı gerekli.',5000); return; }
+  if (!(await onayIste('pdf'))) { showNotif('info','PDF gönderilmedi','Değerleri elle girebilirsiniz.',5000); return; }
   showPDFLoading(true);
   try {
     // PDF'yi base64'e çevir
@@ -2712,6 +2815,7 @@ async function runTahlilAI() {
     showNotif('warn', 'Uyarı', 'En az bir tahlil kaydı olmalı.', 4000);
     return;
   }
+  if (getApiKey() && !(await onayIste('genel'))) return;
   btn.disabled = true;
   lbl.innerHTML = '<span class="spinner"></span> Analiz ediliyor...';
   res.innerHTML = '';
@@ -2737,9 +2841,10 @@ async function runTahlilAI() {
 
   try {
     var text = await geminiAsk(prompt);
-    res.innerHTML = '<div class="ai-label" style="margin-top:14px">AI Beslenme Değerlendirmesi</div><div class="ai-box">' + text + '</div>';
+    aiYanitGoster(res, 'AI Beslenme Değerlendirmesi', text);
+    res.firstChild.style.marginTop = '14px';
   } catch(e) {
-    res.innerHTML = '<div class="ai-box" style="background:var(--red-l);border-color:#f5c6c2">' + (e.message || 'Bağlantı hatası.') + '</div>';
+    res.innerHTML = '<div class="ai-box" style="background:var(--red-l);border-color:#f5c6c2">' + esc(e.message || 'Bağlantı hatası.') + '</div>';
   }
 
   btn.disabled = false;
@@ -2790,13 +2895,13 @@ function renderProfileSummary() {
     bmi = b + ' (' + cat + ')';
   }
   el.innerHTML =
-    '<div class="info-row"><span class="info-key">Ad</span><span class="info-val">' + p.name + '</span></div>' +
-    '<div class="info-row"><span class="info-key">Yaş / Boy / Kilo</span><span class="info-val">' + (p.age||'—') + ' yaş · ' + (p.height||'—') + ' cm · ' + (p.weight||'—') + ' kg</span></div>' +
+    '<div class="info-row"><span class="info-key">Ad</span><span class="info-val">' + esc(p.name) + '</span></div>' +
+    '<div class="info-row"><span class="info-key">Yaş / Boy / Kilo</span><span class="info-val">' + esc(p.age||'—') + ' yaş · ' + esc(p.height||'—') + ' cm · ' + esc(p.weight||'—') + ' kg</span></div>' +
     (bmi ? '<div class="info-row"><span class="info-key">BMI</span><span class="info-val">' + bmi + '</span></div>' : '') +
-    (p.blood  ? '<div class="info-row"><span class="info-key">Kan Grubu</span><span class="info-val">' + p.blood + '</span></div>' : '') +
+    (p.blood  ? '<div class="info-row"><span class="info-key">Kan Grubu</span><span class="info-val">' + esc(p.blood) + '</span></div>' : '') +
     (p.gender ? '<div class="info-row"><span class="info-key">Cinsiyet</span><span class="info-val">' + (p.gender === 'erkek' ? 'Erkek' : p.gender === 'kadin' ? 'Kadın' : 'Diğer') + '</span></div>' : '') +
-    '<div class="info-row"><span class="info-key">Kronik hastalıklar</span><span class="info-val">' + (p.diseases||'—') + '</span></div>' +
-    '<div class="info-row"><span class="info-key">Alerjiler</span><span class="info-val">' + (p.allergies||'—') + '</span></div>';
+    '<div class="info-row"><span class="info-key">Kronik hastalıklar</span><span class="info-val">' + esc(p.diseases||'—') + '</span></div>' +
+    '<div class="info-row"><span class="info-key">Alerjiler</span><span class="info-val">' + esc(p.allergies||'—') + '</span></div>';
 }
 
 function renderUsageHistory() {
@@ -2814,10 +2919,10 @@ function renderUsageHistory() {
   // Aktif ilaçlar
   active.forEach(function(m) {
     html += '<div class="history-item">' +
-      '<div class="history-date" style="color:#7de8aa">Aktif · ' + m.type + '</div>' +
-      '<div class="history-text"><strong>' + m.name + '</strong> ' + m.dose +
+      '<div class="history-date" style="color:#7de8aa">Aktif · ' + esc(m.type) + '</div>' +
+      '<div class="history-text"><strong>' + esc(m.name) + '</strong> ' + esc(m.dose) +
       ' · <strong>' + (m.takenCount||0) + ' kez</strong> kullanıldı' +
-      (m.notes ? ' · ' + m.notes : '') + '</div>' +
+      (m.notes ? ' · ' + esc(m.notes) : '') + '</div>' +
     '</div>';
   });
 
@@ -2830,10 +2935,10 @@ function renderUsageHistory() {
       '<div id="past-history-list" style="display:none;margin-top:4px;border:1px solid rgba(180,220,195,0.15);border-radius:8px;overflow:hidden">';
     past.forEach(function(m) {
       html += '<div class="history-item" style="padding:10px 14px;border-bottom:1px solid rgba(180,220,195,0.1)">' +
-        '<div class="history-date">Bitiş: ' + fmtDate(m.endedAt) + ' · ' + m.type + '</div>' +
-        '<div class="history-text"><strong>' + m.name + '</strong> ' + m.dose +
+        '<div class="history-date">Bitiş: ' + fmtDate(m.endedAt) + ' · ' + esc(m.type) + '</div>' +
+        '<div class="history-text"><strong>' + esc(m.name) + '</strong> ' + esc(m.dose) +
         ' · <strong>' + (m.takenCount||0) + ' kez</strong> kullanıldı' +
-        (m.notes ? ' · ' + m.notes : '') + '</div>' +
+        (m.notes ? ' · ' + esc(m.notes) : '') + '</div>' +
       '</div>';
     });
     html += '</div></div>';

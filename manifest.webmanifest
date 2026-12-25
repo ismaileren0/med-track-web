@@ -1,0 +1,16 @@
+{
+  "name": "MEDtrack — İlaç ve sağlık takibi",
+  "short_name": "MEDtrack",
+  "description": "İlaç saatleri, yan etki izleme, risk kontrolü ve kan tahlili takibi",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e7eceb",
+  "theme_color": "#0b7a4b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

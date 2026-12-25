@@ -1,0 +1,151 @@
+/* Tahlil parametreleri ve ilaç sınıfları. Veriyi değiştirmek için yalnızca bu dosya düzenlenir. */
+(function (kok) {
+'use strict';
+var D = {};
+
+D.tahlilParams = [
+  /* ── TAM KAN SAYIMI ── */
+  {key:'wbc',        label:'WBC — Beyaz Küre',               unit:'10³/mm³', normal:'4–10.5',              group:'hemogram'},
+  {key:'rbc',        label:'RBC — Kırmızı Küre',             unit:'10⁶/mm³', normal:'4.7–6',               group:'hemogram'},
+  {key:'hgb',        label:'HGB — Hemoglobin',               unit:'g/dL',    normal:'E:13.5–18 K:11.7–15.5',group:'hemogram'},
+  {key:'hct',        label:'HCT — Hematokrit',               unit:'%',       normal:'E:42–52 K:34.5–46.3', group:'hemogram'},
+  {key:'mcv',        label:'MCV — Ort. Eritrosit Hacmi',     unit:'fL',      normal:'78–100',               group:'hemogram'},
+  {key:'mch',        label:'MCH — Ort. Eritrosit Hgb',       unit:'pg',      normal:'25–33.5',              group:'hemogram'},
+  {key:'mchc',       label:'MCHC — Ort. Hgb Konsantr.',      unit:'g/dL',    normal:'31–35.2',              group:'hemogram'},
+  {key:'plt',        label:'PLT — Trombosit',                unit:'10³/mm³', normal:'150–450',              group:'hemogram'},
+  {key:'mpv',        label:'MPV — Ort. Trombosit Hacmi',     unit:'fL',      normal:'3.6–12',               group:'hemogram'},
+  {key:'rdw_cv',     label:'RDW-CV',                         unit:'%',       normal:'11–15',                group:'hemogram'},
+  {key:'rdw_sd',     label:'RDW-SD',                         unit:'fL',      normal:'37.8–46.1',            group:'hemogram'},
+  {key:'pdw',        label:'PDW',                            unit:'%',       normal:'9–16',                 group:'hemogram'},
+  {key:'pct',        label:'PCT — Trombokrit',               unit:'%',       normal:'0–1',                  group:'hemogram'},
+  {key:'plcr',       label:'P-LCR',                          unit:'%',       normal:'',                     group:'hemogram'},
+  {key:'neu_abs',    label:'NEU# / NE# — Nötrofil Mutlak',   unit:'10³/mm³', normal:'1.82–7.42',            group:'hemogram'},
+  {key:'neu_pct',    label:'NEU% / NE% — Nötrofil',          unit:'%',       normal:'40.3–74.8',            group:'hemogram'},
+  {key:'lym_abs',    label:'LYM# / LY# — Lenfosit Mutlak',  unit:'10³/mm³', normal:'0.85–3.6',             group:'hemogram'},
+  {key:'lym_pct',    label:'LYM% / LY% — Lenfosit',         unit:'%',       normal:'16.4–57.7',            group:'hemogram'},
+  {key:'mon_abs',    label:'MON# / MO# — Monosit Mutlak',   unit:'10³/mm³', normal:'0.19–0.8',             group:'hemogram'},
+  {key:'mon_pct',    label:'MON% / MO% — Monosit',          unit:'%',       normal:'4.4–12.3',             group:'hemogram'},
+  {key:'eos_abs',    label:'EOS# — Eozinofil Mutlak',        unit:'10³/mm³', normal:'0.03–0.5',             group:'hemogram'},
+  {key:'eos_pct',    label:'EOS% / EO% — Eozinofil',        unit:'%',       normal:'0–4.4',                group:'hemogram'},
+  {key:'bas_abs',    label:'BAS# — Bazofil Mutlak',          unit:'10³/mm³', normal:'0–0.2',                group:'hemogram'},
+  {key:'bas_pct',    label:'BAS% / BA% — Bazofil',           unit:'%',       normal:'0–0.6',                group:'hemogram'},
+  {key:'ig_abs',     label:'IG# — İmmatür Granülosit Mutlak',unit:'',        normal:'0–0.09',               group:'hemogram'},
+  {key:'ig_pct',     label:'IG% — İmmatür Granülosit',       unit:'%',       normal:'0–0.6',                group:'hemogram'},
+  {key:'nlr',        label:'Nötrofil / Lenfosit Oranı',      unit:'',        normal:'<3',                   group:'hemogram'},
+  /* ── BİYOKİMYA ── */
+  {key:'glucose',    label:'Glukoz — Açlık Şekeri',          unit:'mg/dL',   normal:'70–100',               group:'biokimya'},
+  {key:'kreatinin',  label:'Kreatinin',                      unit:'mg/dL',   normal:'0.84–1.25',            group:'biokimya'},
+  {key:'egfr',       label:'eGFR — Glomerüler Filtrasyon',   unit:'mL/dk',   normal:'>90',                  group:'biokimya'},
+  {key:'bun',        label:'BUN — Kan Üre Azotu',            unit:'mg/dL',   normal:'8–20',                 group:'biokimya'},
+  {key:'ure',        label:'Üre',                            unit:'mg/dL',   normal:'15–45',                group:'biokimya'},
+  {key:'urik_asit',  label:'Ürik Asit',                      unit:'mg/dL',   normal:'E:3.5–7.2 K:2.3–6.1', group:'biokimya'},
+  {key:'alt',        label:'ALT — Alanin Aminotransferaz',   unit:'U/L',     normal:'0–50',                 group:'biokimya'},
+  {key:'ast',        label:'AST — Aspartat Transaminaz',     unit:'U/L',     normal:'10–50',                group:'biokimya'},
+  {key:'alp',        label:'ALP — Alkalen Fosfataz',         unit:'U/L',     normal:'30–120',               group:'biokimya'},
+  {key:'ggt',        label:'GGT — Gamma GT',                 unit:'U/L',     normal:'0–32',                 group:'biokimya'},
+  {key:'ldh',        label:'LDH — Laktik Dehidrogenaz',      unit:'U/L',     normal:'0–248',                group:'biokimya'},
+  {key:'amilaz',     label:'Amilaz',                         unit:'U/L',     normal:'28–100',               group:'biokimya'},
+  {key:'albumin',    label:'Albümin',                        unit:'g/dL',    normal:'3.5–5.3',              group:'biokimya'},
+  {key:'protein',    label:'Total Protein',                  unit:'g/dL',    normal:'6.6–8.3',              group:'biokimya'},
+  {key:'bili_t',     label:'Bilirubin Total',                unit:'mg/dL',   normal:'0.1–1',                group:'biokimya'},
+  {key:'bili_d',     label:'Bilirubin Direkt',               unit:'mg/dL',   normal:'0.1–0.4',              group:'biokimya'},
+  {key:'kalsiyum',   label:'Kalsiyum',                       unit:'mg/dL',   normal:'8.8–10.6',             group:'biokimya'},
+  {key:'fosfor',     label:'Fosfor',                         unit:'mg/dL',   normal:'2.5–4.5',              group:'biokimya'},
+  {key:'magnezyum',  label:'Magnezyum',                      unit:'mg/dL',   normal:'1.9–2.5',              group:'biokimya'},
+  {key:'demir',      label:'Demir',                          unit:'µg/dL',   normal:'37–145',               group:'biokimya'},
+  {key:'tibc',       label:'Demir Bağlama Kapasitesi',       unit:'µg/dL',   normal:'110–359',              group:'biokimya'},
+  {key:'ferritin',   label:'Ferritin',                       unit:'µg/L',    normal:'E:24–336 K:13–150',    group:'biokimya'},
+  {key:'crp',        label:'CRP — C Reaktif Protein',        unit:'mg/L',    normal:'<5',                   group:'biokimya'},
+  {key:'sedim',      label:'Sedimantasyon 1h',               unit:'mm/Saat', normal:'0–20',                 group:'biokimya'},
+  {key:'rf',         label:'RF — Romatoid Faktör',           unit:'IU/mL',   normal:'0–14',                 group:'biokimya'},
+  {key:'hba1c',      label:'HbA1c — Glikozile Hemoglobin',   unit:'%',       normal:'<5.7',                 group:'biokimya'},
+  {key:'insulin',    label:'İnsülin (Açlık)',                unit:'µU/mL',   normal:'2–25',                 group:'biokimya'},
+  {key:'prothrombin',label:'Protrombin Zamanı (PT)',         unit:'sn',      normal:'11–13.5',              group:'biokimya'},
+  {key:'inr',        label:'INR',                            unit:'',        normal:'0.8–1.2',              group:'biokimya'},
+  {key:'aptt',       label:'aPTT',                           unit:'sn',      normal:'25–38',                group:'biokimya'},
+  {key:'fibrinogen', label:'Fibrinojen',                     unit:'mg/dL',   normal:'200–400',              group:'biokimya'},
+  {key:'d_dimer',    label:'D-Dimer',                        unit:'µg/L',    normal:'<500',                 group:'biokimya'},
+  {key:'hemoliz',    label:'Hemoliz İndeksi',                unit:'',        normal:'0–0.99',               group:'biokimya'},
+  {key:'ikter',      label:'İkter İndeksi',                  unit:'',        normal:'0–0.99',               group:'biokimya'},
+  {key:'lipemi',     label:'Lipemi İndeksi',                 unit:'',        normal:'0–0.99',               group:'biokimya'},
+  {key:'psa',        label:'PSA',                            unit:'ng/mL',   normal:'<4',                   group:'biokimya'},
+  {key:'ca125',      label:'CA 125',                         unit:'U/mL',    normal:'<35',                  group:'biokimya'},
+  {key:'ca199',      label:'CA 19-9',                        unit:'U/mL',    normal:'<37',                  group:'biokimya'},
+  {key:'cea',        label:'CEA',                            unit:'ng/mL',   normal:'<3',                   group:'biokimya'},
+  {key:'afp',        label:'AFP — Alfa Fetoprotein',         unit:'ng/mL',   normal:'<10',                  group:'biokimya'},
+  /* ── LİPİD ── */
+  {key:'kolesterol',  label:'Total Kolesterol',              unit:'mg/dL',   normal:'<200',                 group:'lipid'},
+  {key:'hdl',         label:'HDL Kolesterol',                unit:'mg/dL',   normal:'>45',                  group:'lipid'},
+  {key:'ldl',         label:'LDL Kolesterol',                unit:'mg/dL',   normal:'<130',                 group:'lipid'},
+  {key:'trigliserid', label:'Trigliserid',                   unit:'mg/dL',   normal:'<203',                 group:'lipid'},
+  {key:'vldl',        label:'VLDL Kolesterol',               unit:'mg/dL',   normal:'<30',                  group:'lipid'},
+  /* ── TİROİD & VİTAMİN & HORMON ── */
+  {key:'tsh',         label:'TSH',                           unit:'mIU/L',   normal:'0.27–4.2',             group:'tiroid'},
+  {key:'ft4',         label:'Serbest T4 (FT4)',              unit:'ng/dL',   normal:'0.93–1.7',             group:'tiroid'},
+  {key:'ft3',         label:'Serbest T3 (FT3)',              unit:'pg/mL',   normal:'2.3–4.2',              group:'tiroid'},
+  {key:'t4',          label:'Total T4',                      unit:'µg/dL',   normal:'5.1–14.1',             group:'tiroid'},
+  {key:'t3',          label:'Total T3',                      unit:'ng/dL',   normal:'80–200',               group:'tiroid'},
+  {key:'b12',         label:'Vitamin B12',                   unit:'ng/L',    normal:'197–771',              group:'tiroid'},
+  {key:'vit_d',       label:'D Vitamini (25-OH)',            unit:'ng/mL',   normal:'20–50',                group:'tiroid'},
+  {key:'vit_b9',      label:'Folat / B9 Vitamini',           unit:'ng/mL',   normal:'>3',                   group:'tiroid'},
+  {key:'beta_hcg',    label:'Beta-hCG',                      unit:'IU/L',    normal:'<5.3',                 group:'tiroid'},
+  {key:'prolaktin',   label:'Prolaktin',                     unit:'ng/mL',   normal:'E:3–15 K:3–30',        group:'tiroid'},
+  {key:'lh',          label:'LH — Lüteinize Hormon',         unit:'mIU/mL',  normal:'E:2–9 K:faz',          group:'tiroid'},
+  {key:'fsh',         label:'FSH — Folikül Uyarıcı',         unit:'mIU/mL',  normal:'E:2–12 K:faz',         group:'tiroid'},
+  {key:'estradiol',   label:'Estradiol (E2)',                 unit:'pg/mL',   normal:'K:faz E:20–55',        group:'tiroid'},
+  {key:'testosteron', label:'Testosteron',                   unit:'ng/dL',   normal:'E:280–1100 K:15–70',   group:'tiroid'},
+  {key:'kortizol',    label:'Kortizol',                      unit:'µg/dL',   normal:'sabah:6–23',           group:'tiroid'},
+  {key:'dhea_s',      label:'DHEA-S',                        unit:'µg/dL',   normal:'E:70–490 K:35–430',    group:'tiroid'},
+];
+
+D.tahlilGruplari = [
+  { key: 'hemogram', label: 'Tam kan sayımı (hemogram)' },
+  { key: 'biokimya', label: 'Biyokimya' },
+  { key: 'lipid',    label: 'Lipid profili' },
+  { key: 'tiroid',   label: 'Tiroid, vitamin ve hormon' }
+];
+
+/* Etken madde ve sık görülen marka adları. Aksansız ve küçük harfle yazılır; kelime başından eşleşir. */
+D.siniflar = {
+  penisilin:   { ad: 'Penisilin grubu antibiyotik', ara: ['penisilin', 'amoksisilin', 'ampisilin', 'sultamisilin', 'piperasilin', 'augmentin', 'amoklavin', 'klamoks', 'croxilex', 'largopen', 'duocid', 'alfasid', 'bioment'] },
+  sefalosporin:{ ad: 'Sefalosporin antibiyotik', ara: ['sefalosporin', 'sefuroksim', 'sefaleksin', 'sefiksim', 'seftriakson', 'sefdinir', 'sefazolin', 'sefditoren', 'cefaks', 'zinnat', 'cefdia'] },
+  sulfonamid:  { ad: 'Sülfonamid antibiyotik', ara: ['sulfametoksazol', 'trimetoprim', 'bactrim'] },
+  makrolid:    { ad: 'Klaritromisin / eritromisin', ara: ['klaritromisin', 'eritromisin', 'klacid', 'macrol'] },
+  aspirin:     { ad: 'Aspirin', ara: ['aspirin', 'asetilsalisilik', 'coraspin', 'ecopirin'] },
+  nsaid:       { ad: 'NSAID ağrı kesici', ara: ['nsaid', 'ibuprofen', 'naproksen', 'diklofenak', 'ketoprofen', 'deksketoprofen', 'flurbiprofen', 'meloksikam', 'etodolak', 'indometazin', 'piroksikam', 'arveles', 'majezik', 'apranax', 'aprol', 'voltaren', 'dikloron', 'cataflam', 'nurofen', 'brufen', 'dolorex', 'etol', 'advil'] },
+  parasetamol: { ad: 'Parasetamol', ara: ['parasetamol', 'asetaminofen', 'parol', 'minoset', 'vermidon', 'tylol', 'calpol', 'tylolhot', 'panadol'] },
+  antikoagulan:{ ad: 'Kan sulandırıcı', ara: ['kan sulandirici', 'antikoagulan', 'varfarin', 'warfarin', 'rivaroksaban', 'apiksaban', 'dabigatran', 'edoksaban', 'enoksaparin', 'coumadin', 'orfarin', 'xarelto', 'eliquis', 'pradaxa', 'lixiana', 'clexane'] },
+  antiplatelet:{ ad: 'Pıhtı önleyici', ara: ['klopidogrel', 'tikagrelor', 'prasugrel', 'plavix', 'brilinta', 'karum'] },
+  rasblokeri:  { ad: 'ACE inhibitörü / ARB tansiyon ilacı', ara: ['ramipril', 'enalapril', 'lisinopril', 'perindopril', 'kaptopril', 'losartan', 'valsartan', 'kandesartan', 'telmisartan', 'irbesartan', 'olmesartan', 'delix', 'coversyl', 'diovan', 'cozaar', 'micardis', 'karvea'] },
+  spironolakton:{ ad: 'Potasyum tutucu idrar söktürücü', ara: ['spironolakton', 'eplerenon', 'aldactone', 'aldactazide'] },
+  metformin:   { ad: 'Metformin', ara: ['metformin', 'glifor', 'glucophage', 'matofin'] },
+  ssri:        { ad: 'SSRI antidepresan', ara: ['ssri', 'sertralin', 'essitalopram', 'sitalopram', 'fluoksetin', 'paroksetin', 'fluvoksamin', 'lustral', 'cipralex', 'cipram', 'prozac', 'paxil'] },
+  statin:      { ad: 'Simvastatin / atorvastatin', ara: ['atorvastatin', 'simvastatin', 'lipitor', 'ator', 'zocor'] },
+  levotiroksin:{ ad: 'Levotiroksin', ara: ['levotiroksin', 'euthyrox', 'levotiron', 'tefor'] },
+  mineral:     { ad: 'Demir / kalsiyum', ara: ['demir', 'ferro', 'maltofer', 'kalsiyum', 'calcium'] },
+  pde5:        { ad: 'Sildenafil / tadalafil', ara: ['sildenafil', 'tadalafil', 'vardenafil', 'viagra', 'cialis', 'levitra'] },
+  nitrat:      { ad: 'Nitrat (kalp ilacı)', ara: ['nitrogliserin', 'isosorbid', 'izosorbid', 'monoket', 'isordil', 'nitroderm'] }
+};
+
+/* a ve b birlikte kullanılırsa. seviye: 1 bilgi, 2 dikkat, 3 ciddi. */
+D.etkilesimler = [
+  { a: 'pde5', b: 'nitrat', seviye: 3, msg: 'Tansiyonu tehlikeli biçimde düşürebilir. Birlikte kullanılmaz.' },
+  { a: 'antikoagulan', b: 'nsaid', seviye: 3, msg: 'Kanama riskini belirgin artırır.' },
+  { a: 'antikoagulan', b: 'aspirin', seviye: 3, msg: 'Kanama riskini artırır. Yalnızca doktor önerisiyle birlikte kullanılır.' },
+  { a: 'antikoagulan', b: 'antiplatelet', seviye: 3, msg: 'Kanama riskini artırır. Yalnızca doktor önerisiyle birlikte kullanılır.' },
+  { a: 'antikoagulan', b: 'makrolid', seviye: 2, msg: 'Kan sulandırıcının etkisi artabilir.' },
+  { a: 'antikoagulan', b: 'ssri', seviye: 2, msg: 'Kanama riski artabilir.' },
+  { a: 'antiplatelet', b: 'nsaid', seviye: 2, msg: 'Mide ve bağırsak kanaması riski artar.' },
+  { a: 'nsaid', b: 'aspirin', seviye: 2, msg: 'Mide kanaması riski artar, aspirinin koruyucu etkisi azalabilir.' },
+  { a: 'nsaid', b: 'ssri', seviye: 2, msg: 'Mide ve bağırsak kanaması riski artabilir.' },
+  { a: 'nsaid', b: 'rasblokeri', seviye: 2, msg: 'Tansiyon ilacının etkisi azalabilir, böbrekler zorlanabilir.' },
+  { a: 'nsaid', b: 'nsaid', seviye: 2, msg: 'Aynı gruptan iki ağrı kesici birlikte kullanılmaz; yan etki artar.' },
+  { a: 'parasetamol', b: 'parasetamol', seviye: 2, msg: 'İkisi de parasetamol içeriyor. Toplam günlük doz karaciğere zarar verebilir.' },
+  { a: 'rasblokeri', b: 'spironolakton', seviye: 2, msg: 'Kanda potasyum yükselebilir. Düzenli tahlil gerekir.' },
+  { a: 'statin', b: 'makrolid', seviye: 3, msg: 'Statin düzeyi yükselip kas yıkımına yol açabilir.' },
+  { a: 'levotiroksin', b: 'mineral', seviye: 1, msg: 'Demir ve kalsiyum tiroid ilacının emilimini azaltır. Arada en az 4 saat bırakılır.' }
+];
+
+if (typeof module !== 'undefined' && module.exports) module.exports = D;
+else kok.MTData = D;
+})(typeof window !== 'undefined' ? window : this);
